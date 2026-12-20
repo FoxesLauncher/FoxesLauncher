@@ -2086,5 +2086,8 @@
   "，仅兼容 Forge {0}": ", Forge {0} only",
   "，仅兼容 NeoForge {0}": ", NeoForge {0} only",
   "，不兼容 Forge 和 NeoForge": ", incompatible with both Forge and NeoForge",
-  "使用系统默认程序打开日志文件失败": "Failed to open the log file with the system default program"
+  "使用系统默认程序打开日志文件失败": "Failed to open the log file with the system default program",
+  "英雄披风": "Hero Cape",
+  "扭曲披风": "Twisted Cape",
+  "雪傀儡披风": "Snow Golem Cape"
 }
