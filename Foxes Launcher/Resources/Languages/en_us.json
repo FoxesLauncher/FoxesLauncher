@@ -2079,5 +2079,7 @@
   "刚下载的资源包包含带 hinting 指令的字体：{0}{1}这类字体可能被用于 Minecraft2Shell 一类的漏洞攻击。要将其移入隔离区吗？": "The downloaded resource pack contains fonts with hinting instructions: {0}{1}Such fonts may be used in attacks like Minecraft2Shell. Quarantine it?",
   "已拦截服务器推送的高风险资源包：{0}": "Blocked a high-risk server-pushed resource pack: {0}",
   "检测到服务器推送的高风险资源包，但无法隔离，请立即退出游戏：{0}": "Detected a high-risk server-pushed resource pack but could not quarantine it. Please quit the game now: {0}",
-  "资源包 {0} 包含带 hinting 指令的字体，存在字体漏洞风险": "Resource pack {0} contains fonts with hinting instructions and is at risk of font vulnerabilities"
+  "资源包 {0} 包含带 hinting 指令的字体，存在字体漏洞风险": "Resource pack {0} contains fonts with hinting instructions and is at risk of font vulnerabilities",
+  "将要下载的内容超过了要求的大小：{0}": "The content to be downloaded exceeds the required size: {0}",
+  "下载不完整：应下载 {0} 字节，实际下载 {1} 字节。": "Incomplete download: expected {0} bytes, actual {1} bytes."
 }
