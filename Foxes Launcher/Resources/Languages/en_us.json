@@ -88,7 +88,6 @@
   "例如：": "For example:",
   "下载指定的文件失败！": "Failed to download the specified file!",
   "注意，联网帮助页面须指向一个帮助 JSON 文件，并在同路径下包含相应 XAML 文件！": "Note: The online help page must point to a help JSON file and include the corresponding XAML file in the same directory!",
-  "请在确认没有安全隐患后再继续。": "Please continue after confirming there are no security risks.",
   "执行确认": "Confirm execution",
   "继续": "Continue",
   "继续且今后不再要求确认": "Continue and do not ask for confirmation again",
@@ -2081,5 +2080,7 @@
   "检测到服务器推送的高风险资源包，但无法隔离，请立即退出游戏：{0}": "Detected a high-risk server-pushed resource pack but could not quarantine it. Please quit the game now: {0}",
   "资源包 {0} 包含带 hinting 指令的字体，存在字体漏洞风险": "Resource pack {0} contains fonts with hinting instructions and is at risk of font vulnerabilities",
   "将要下载的内容超过了要求的大小：{0}": "The content to be downloaded exceeds the required size: {0}",
-  "下载不完整：应下载 {0} 字节，实际下载 {1} 字节。": "Incomplete download: expected {0} bytes, actual {1} bytes."
+  "下载不完整：应下载 {0} 字节，实际下载 {1} 字节。": "Incomplete download: expected {0} bytes, actual {1} bytes.",
+  "请确认该操作没有安全隐患。": "Please confirm that this operation has no security risks.",
+  "即将修改设置：{0} → {1}": "About to change setting: {0} → {1}"
 }
