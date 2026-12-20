@@ -2085,5 +2085,6 @@
   "仅兼容特定版本的 NeoForge": "Compatible only with specific NeoForge versions",
   "，仅兼容 Forge {0}": ", Forge {0} only",
   "，仅兼容 NeoForge {0}": ", NeoForge {0} only",
-  "，不兼容 Forge 和 NeoForge": ", incompatible with both Forge and NeoForge"
+  "，不兼容 Forge 和 NeoForge": ", incompatible with both Forge and NeoForge",
+  "使用系统默认程序打开日志文件失败": "Failed to open the log file with the system default program"
 }

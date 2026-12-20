@@ -2085,5 +2085,6 @@
   "仅兼容特定版本的 NeoForge": "僅兼容特定版本的 NeoForge",
   "，仅兼容 Forge {0}": "，僅兼容 Forge {0}",
   "，仅兼容 NeoForge {0}": "，僅兼容 NeoForge {0}",
-  "，不兼容 Forge 和 NeoForge": "，不兼容 Forge 和 NeoForge"
+  "，不兼容 Forge 和 NeoForge": "，不兼容 Forge 和 NeoForge",
+  "使用系统默认程序打开日志文件失败": "使用系統預設程式開啟日誌檔案失敗"
 }
