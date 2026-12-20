@@ -205,7 +205,7 @@ Public Class CustomEvent
                             If Type = EventType.打开帮助 Then
                                 PageOtherHelp.EnterHelpPage(Location)
                             Else
-                                If Not EventSafetyConfirm(T("即将执行：{0}{1}", Location, If(Args.Length >= 2, " " & Arg1, ""))) Then Return
+                                If Not SafetyConfirm(T("即将执行：{0}{1}", Location, If(Args.Length >= 2, " " & Arg1, ""))) Then Return
                                 Dim Info As New ProcessStartInfo With {
                                     .Arguments = If(Args.Length >= 2, Arg1, ""),
                                     .FileName = Location,
@@ -298,7 +298,7 @@ Public Class CustomEvent
                         MyMsgBox(T("EventData 必须为以 http:// 或 https:// 开头的网址。") & vbCrLf & T("FXL 不支持其他乱七八糟的下载协议。"), T("事件执行失败"))
                         Return
                     End If
-                    If Not EventSafetyConfirm(T("即将从该网址下载文件：") & vbCrLf & Arg0) Then Return
+                    If Not SafetyConfirm(T("即将从该网址下载文件：") & vbCrLf & Arg0) Then Return
                     RunInUi(
                     Sub()
                         Try
@@ -335,7 +335,7 @@ Public Class CustomEvent
                         If String.IsNullOrWhiteSpace(Arg) Then
                             PageLinkMain.Join()
                         Else
-                            If Not EventSafetyConfirm(T("即将加入第三方联机房间。")) Then Return
+                            If Not SafetyConfirm(T("即将加入第三方联机房间。")) Then Return
                             PageLinkMain.Join(Arg)
                         End If
                     End Sub)
@@ -419,9 +419,9 @@ Public Class CustomEvent
     ''' <summary>
     ''' 弹出安全确认弹窗。返回是否继续执行。
     ''' </summary>
-    Private Shared Function EventSafetyConfirm(Message As String) As Boolean
+    Public Shared Function SafetyConfirm(Message As String) As Boolean
         If Settings.Get(Of Boolean)("HintCustomCommand") Then Return True
-        Select Case MyMsgBox(Message & vbCrLf & T("请在确认没有安全隐患后再继续。"), T("执行确认"), T("继续"), T("继续且今后不再要求确认"), T("取消"))
+        Select Case MyMsgBox(Message & vbCrLf & T("请确认该操作没有安全隐患。"), T("执行确认"), T("继续"), T("继续且今后不再要求确认"), T("取消"))
             Case 1
                 Return True
             Case 2

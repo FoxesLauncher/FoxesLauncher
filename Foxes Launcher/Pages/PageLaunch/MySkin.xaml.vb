@@ -246,7 +246,7 @@ Retry:
                             {"Follower's", T("追随者披风")}, {"MCC 15th Year", T("MCC 15 周年披风")}, {"Minecraft Experience", T("村民救援披风")},
                             {"Mojang Office", T("Mojang 办公室披风")}, {"Home", T("家园披风")}, {"Menace", T("入侵披风")}, {"Yearn", T("渴望披风")},
                             {"Common", T("普通披风")}, {"Pan", T("薄煎饼披风")}, {"Founder's", T("创始人披风")}, {"Copper", T("铜披风")}, {"Zombie Horse", T("僵尸马披风")}, {"Builder", T("建造者披风")}, {"Crafter", T("工匠披风")},
-                            {"Aurora", T("极光披风")}
+                            {"Aurora", T("极光披风")}, {"Hero", T("英雄披风")}, {"Twisted", T("扭曲披风")}, {"Snow Golem", T("雪傀儡披风")}
                         }
                         Dim SelectionControl As New List(Of IMyRadio) From {
                             New MyRadioBox With {.Text = T("无披风"), .Checked = Not SkinData("capes").Any(Function(c) c("state")?.ToString = "ACTIVE")}}
