@@ -118,8 +118,12 @@ Public Class PageInstanceLeft
                 PageInstanceMod.Refresh()
                 ItemMod.Checked = True
             Case FormMain.PageSubType.InstanceExport
-                FrmInstanceExport?.RefreshAll()
+                If FrmInstanceExport IsNot Nothing Then
+                    FrmInstanceExport.RefreshAll()
+                    FrmInstanceExport.PageOnContentExit()
+                End If
                 ItemExport.Checked = True
+                Hint(T("正在刷新……"), Log:=False)
             Case FormMain.PageSubType.InstanceModify
                 FrmDownloadModify?.PageLoaderRestart()
                 ItemModify.Checked = True
