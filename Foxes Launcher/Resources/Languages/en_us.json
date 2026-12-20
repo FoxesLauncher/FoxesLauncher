@@ -1991,8 +1991,6 @@
   "重置版本设置 {0} 时未提供目标版本": "Target version not provided when resetting version settings {0}",
   "连接服务器超时（第一下载源：{0}）": "Connection to server timed out (First download source: {0})",
   "，发布于 {0}": ", released on {0}",
-  "，不兼容 Forge": ", incompatible with Forge",
-  "，兼容 Forge {0}": ", compatible with Forge {0}",
   "{0}（所选版本）": "{0} (selected version)",
   "发布于 {0}": "Released on {0}",
   "manifest 为空": "Manifest is empty",
@@ -2083,5 +2081,9 @@
   "下载不完整：应下载 {0} 字节，实际下载 {1} 字节。": "Incomplete download: expected {0} bytes, actual {1} bytes.",
   "请确认该操作没有安全隐患。": "Please confirm that this operation has no security risks.",
   "即将修改设置：{0} → {1}": "About to change setting: {0} → {1}",
-  "无法连接到 CurseForge，所以目前仅显示了来自 Modrinth 的内容，搜索结果可能不全。{0}CurseForge 官方已终止对老版本 Windows 的支持，需要升级 Windows 才能恢复。": "Unable to connect to CurseForge, so only content from Modrinth is currently displayed. Search results may be incomplete.{0}CurseForge has ended support for older Windows versions; please upgrade Windows to restore it."
+  "无法连接到 CurseForge，所以目前仅显示了来自 Modrinth 的内容，搜索结果可能不全。{0}CurseForge 官方已终止对老版本 Windows 的支持，需要升级 Windows 才能恢复。": "Unable to connect to CurseForge, so only content from Modrinth is currently displayed. Search results may be incomplete.{0}CurseForge has ended support for older Windows versions; please upgrade Windows to restore it.",
+  "仅兼容特定版本的 NeoForge": "Compatible only with specific NeoForge versions",
+  "，仅兼容 Forge {0}": ", Forge {0} only",
+  "，仅兼容 NeoForge {0}": ", NeoForge {0} only",
+  "，不兼容 Forge 和 NeoForge": ", incompatible with both Forge and NeoForge"
 }
