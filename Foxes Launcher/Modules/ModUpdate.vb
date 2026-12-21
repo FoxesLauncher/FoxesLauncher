@@ -1,6 +1,7 @@
 Imports System.Globalization
 Imports System.Security.Cryptography
 Imports System.Security.Cryptography.X509Certificates
+Imports System.Threading
 
 ''' <summary>
 ''' 启动器更新：按区域选择源、验签 manifest、防回滚、下载校验与更新器入口。
@@ -46,7 +47,16 @@ Friend Module ModUpdate
     Private Class UpdateSourceEntry
         Public Name As String
         Public Url As String
-        Public IsGitCodeApi As Boolean
+        Public UsesReleaseApi As Boolean
+        Public ApiDisplayName As String
+    End Class
+
+    Private Class SourceCheckOutcome
+        Public Source As UpdateSourceEntry
+        Public Info As UpdateInfo
+        Public Raw As String
+        Public ErrorMessage As String
+        Public ElapsedMs As Long
     End Class
 
 #End Region
@@ -60,24 +70,31 @@ Friend Module ModUpdate
         Return "official"
     End Function
 
+    Private Function GetUpdateSourcePriority() As String()
+        Return If(ModRegion.IsChinaRegion,
+            {"gitcode", "cloudflare", "github", "eventuath"},
+            {"cloudflare", "github", "eventuath", "gitcode"})
+    End Function
+
     Private Function BuildUpdateSources() As List(Of UpdateSourceEntry)
         Dim Channel = GetUpdateChannel()
         Dim Platform = If(String.IsNullOrWhiteSpace(UpdatePlatform), "win-x64", UpdatePlatform)
         Dim R2Url = UpdateR2Latest.Replace("{channel}", Channel).Replace("{platform}", Platform)
         Dim GitCodeIsApi = Not String.IsNullOrWhiteSpace(UpdateGitCodeApiLatest)
         Dim GitCodeUrl = If(GitCodeIsApi, UpdateGitCodeApiLatest, UpdateGitCodeLatest)
+        Dim EventuathIsApi = Not String.IsNullOrWhiteSpace(UpdateEventuathApiLatest)
+        Dim EventuathUrl = If(EventuathIsApi, UpdateEventuathApiLatest, UpdateEventuathLatest)
 
         Dim All As New List(Of UpdateSourceEntry) From {
-            New UpdateSourceEntry With {.Name = "gitcode", .Url = GitCodeUrl, .IsGitCodeApi = GitCodeIsApi},
+            New UpdateSourceEntry With {.Name = "gitcode", .Url = GitCodeUrl, .UsesReleaseApi = GitCodeIsApi, .ApiDisplayName = "GitCode"},
+            New UpdateSourceEntry With {.Name = "cloudflare", .Url = R2Url},
             New UpdateSourceEntry With {.Name = "github", .Url = UpdateGitHubLatest},
-            New UpdateSourceEntry With {.Name = "cloudflare", .Url = R2Url}
+            New UpdateSourceEntry With {.Name = "eventuath", .Url = EventuathUrl, .UsesReleaseApi = EventuathIsApi, .ApiDisplayName = "Eventuath Hub"}
         }
         All.RemoveAll(Function(s) String.IsNullOrWhiteSpace(s.Url))
 
         '按区域确定默认顺序
-        Dim PreferredOrder As String() = If(ModRegion.IsChinaRegion,
-            {"gitcode", "github", "cloudflare"},
-            {"github", "gitcode", "cloudflare"})
+        Dim PreferredOrder = GetUpdateSourcePriority()
         Dim Result As New List(Of UpdateSourceEntry)
         For Each Name In PreferredOrder
             Result.AddRange(All.Where(Function(s) s.Name = Name))
@@ -100,6 +117,7 @@ Friend Module ModUpdate
 
     ''' <summary>
     ''' 检查更新。Manual=True 时忽略缓存；自动检查最多缓存 6 小时。
+    ''' 并行检查全部更新源，取版本号最高的来源；版本号相同时按区域优先级选择。
     ''' 单源超时 10 秒，总预算 30 秒。
     ''' </summary>
     Friend Function CheckForUpdate(Optional Manual As Boolean = False, Optional IgnoreCache As Boolean = False) As UpdateCheckResult
@@ -130,57 +148,100 @@ Friend Module ModUpdate
             Return Result
         End If
 
-        Dim LastError As String = Nothing
-        Dim LastSource As String = Nothing
-        For Each Source In Sources
-            Dim Remaining = 30000 - (GetTimeMs() - StartTick)
-            If Remaining <= 1000 Then
-                LastError = T("检查更新超时")
-                Exit For
-            End If
-            LastSource = Source.Name
-            Dim SourceStart = GetTimeMs()
-            Try
-                Dim Timeout = Math.Min(10000, CInt(Remaining))
-                Dim Raw As String
-                If Source.IsGitCodeApi Then
-                    Raw = ResolveGitCodeLatestManifest(Source.Url, Timeout)
-                Else
-                    Raw = NetRequestByClient(Source.Url, Timeout:=Timeout, MakeLog:=False)
-                End If
-                Dim Document As ModRemoteCrypto.RemoteSignedDocument = Nothing
-                Dim VerifyError As String = Nothing
-                If Not ModRemoteCrypto.VerifySignedDocument(Raw, Document, VerifyError) Then
-                    Throw New Exception(T("manifest 验签失败：{0}", VerifyError))
-                End If
-                Dim Info = ParseManifest(Document.Payload, Source.Name)
-                ValidateAntiRollback(Info)
-
-                Info.SourceName = Source.Name
-                Info.MustUpdate = Info.MinVersionCode > VersionCode
-                SaveUpdateCache(Raw, Info)
-                Settings.Set("UpdateLastCheck", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())
-                If Settings.Get(Of Integer)("UpdateLastSeenCode") < Info.VersionCode Then
-                    Settings.Set("UpdateLastSeenCode", Info.VersionCode)
-                End If
-
-                Result.Success = True
-                Result.Info = Info
-                Result.SourceName = Source.Name
-                Result.ElapsedMs = GetTimeMs() - StartTick
-                ReportUpdateCheckResult(Result, GetTimeMs() - SourceStart)
-                Return Result
-            Catch ex As Exception
-                ex.ThrowIfCanceled()
-                LastError = ex.GetDisplay(True)
-                Logger.Warn(ex, $"从 {Source.Name} 检查更新失败")
-            End Try
+        '并行检查所有源，避免靠前的源耗时导致后续源未检查
+        Dim Outcomes(Sources.Count - 1) As SourceCheckOutcome
+        Dim Threads As New List(Of Thread)
+        For i = 0 To Sources.Count - 1
+            Dim Index = i
+            Dim Source = Sources(i)
+            Dim Th As New Thread(
+            Sub()
+                Dim Outcome As New SourceCheckOutcome With {.Source = Source}
+                Dim SourceStart = GetTimeMs()
+                Try
+                    Dim Raw As String
+                    If Source.UsesReleaseApi Then
+                        Raw = ResolveReleaseApiLatestManifest(Source.Url, Source.ApiDisplayName, 10000)
+                    Else
+                        Raw = NetRequestByClient(Source.Url, Timeout:=10000, MakeLog:=False)
+                    End If
+                    Dim Document As ModRemoteCrypto.RemoteSignedDocument = Nothing
+                    Dim VerifyError As String = Nothing
+                    If Not ModRemoteCrypto.VerifySignedDocument(Raw, Document, VerifyError) Then
+                        Throw New Exception(T("manifest 验签失败：{0}", VerifyError))
+                    End If
+                    Dim Info = ParseManifest(Document.Payload, Source.Name)
+                    ValidateAntiRollback(Info)
+                    Outcome.Info = Info
+                    Outcome.Raw = Raw
+                Catch ex As Exception
+                    ex.ThrowIfCanceled()
+                    Outcome.ErrorMessage = ex.GetDisplay(True)
+                    Logger.Warn(ex, $"从 {Source.Name} 检查更新失败")
+                Finally
+                    Outcome.ElapsedMs = GetTimeMs() - SourceStart
+                    Outcomes(Index) = Outcome
+                End Try
+            End Sub)
+            Th.IsBackground = True
+            Th.Start()
+            Threads.Add(Th)
+        Next
+        For Each Th In Threads
+            Dim Remaining = Math.Max(0, 30000 - (GetTimeMs() - StartTick))
+            Th.Join(CInt(Remaining))
         Next
 
-        Result.SourceName = LastSource
-        Result.ErrorMessage = If(LastError, T("所有更新源均不可用"))
+        Dim Successful As New List(Of SourceCheckOutcome)
+        Dim LastError As String = Nothing
+        Dim LastSource As String = Nothing
+        For Each Outcome In Outcomes
+            If Outcome Is Nothing Then Continue For
+            If Outcome.Info IsNot Nothing Then
+                Successful.Add(Outcome)
+            Else
+                LastError = Outcome.ErrorMessage
+                LastSource = Outcome.Source.Name
+            End If
+        Next
+        If Successful.Count = 0 Then
+            Result.SourceName = LastSource
+            Result.ErrorMessage = If(LastError, T("所有更新源均不可用"))
+            Result.ElapsedMs = GetTimeMs() - StartTick
+            ReportUpdateCheckResult(Result)
+            Return Result
+        End If
+
+        '取版本号最新的来源；版本号相同时按区域优先级选择（用户手动指定源时优先使用该源）
+        Dim BestVersion = Successful.Max(Function(o) o.Info.VersionCode)
+        Dim Newest = Successful.Where(Function(o) o.Info.VersionCode = BestVersion).ToList()
+        Dim Preferred = Settings.Get(Of String)("UpdateSource")
+        Dim Chosen As SourceCheckOutcome = Nothing
+        If Not String.IsNullOrWhiteSpace(Preferred) AndAlso Preferred <> "auto" Then
+            Chosen = Newest.FirstOrDefault(Function(o) String.Equals(o.Source.Name, Preferred, StringComparison.OrdinalIgnoreCase))
+        End If
+        If Chosen Is Nothing Then
+            Dim PriorityOrder = GetUpdateSourcePriority()
+            Chosen = Newest.OrderBy(Function(o)
+                                        Dim Rank = Array.IndexOf(PriorityOrder, o.Source.Name)
+                                        Return If(Rank < 0, 99, Rank)
+                                    End Function).First()
+        End If
+
+        Dim ChosenInfo = Chosen.Info
+        ChosenInfo.SourceName = Chosen.Source.Name
+        ChosenInfo.MustUpdate = ChosenInfo.MinVersionCode > VersionCode
+        SaveUpdateCache(Chosen.Raw, ChosenInfo)
+        Settings.Set("UpdateLastCheck", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())
+        If Settings.Get(Of Integer)("UpdateLastSeenCode") < ChosenInfo.VersionCode Then
+            Settings.Set("UpdateLastSeenCode", ChosenInfo.VersionCode)
+        End If
+
+        Result.Success = True
+        Result.Info = ChosenInfo
+        Result.SourceName = Chosen.Source.Name
         Result.ElapsedMs = GetTimeMs() - StartTick
-        ReportUpdateCheckResult(Result)
+        ReportUpdateCheckResult(Result, Chosen.ElapsedMs)
         Return Result
     End Function
 
@@ -223,10 +284,10 @@ Friend Module ModUpdate
     End Function
 
     ''' <summary>
-    ''' GitCode 的 releases/latest 静态地址会返回网页而不是 JSON；
+    ''' GitCode / Eventuath Hub 等的 releases/latest 静态地址会返回网页而不是 JSON；
     ''' 先请求 release API，取出 latest.json 资产的真实下载地址，再下载签名 manifest。
     ''' </summary>
-    Private Function ResolveGitCodeLatestManifest(ApiUrl As String, Timeout As Integer) As String
+    Private Function ResolveReleaseApiLatestManifest(ApiUrl As String, DisplayName As String, Timeout As Integer) As String
         Dim PartTimeout = Math.Max(3000, Timeout \ 2)
         Dim MetaRaw = NetRequestByClient(ApiUrl, Timeout:=PartTimeout, MakeLog:=False)
         Dim Meta = MetaRaw.DeserializeJson()
@@ -243,7 +304,7 @@ Friend Module ModUpdate
                 End If
             Next
         End If
-        Throw New Exception(T("GitCode Release 中未找到 latest.json 资产"))
+        Throw New Exception(T("在 {0} Release 中未找到 latest.json 资产", DisplayName))
     End Function
 
     Private Function ParseManifest(Payload As JObject, SourceName As String) As UpdateInfo
@@ -504,7 +565,9 @@ Friend Module ModUpdate
     End Sub
 
     ''' <summary>
-    ''' 按区域与用户偏好调整安装包镜像顺序，避免华区先尝试不可达的 GitHub。
+    ''' 按区域与用户偏好调整安装包镜像顺序。
+    ''' 中国大陆 / 港澳台：GitCode、Cloudflare R2、GitHub、Eventuath Hub；
+    ''' 其他地区：Cloudflare R2、GitHub、Eventuath Hub、GitCode。
     ''' </summary>
     Private Function OrderAssetUrls(Urls As IEnumerable(Of String)) As List(Of String)
         Dim China = ModRegion.IsChinaRegion
@@ -515,18 +578,24 @@ Friend Module ModUpdate
     Private Function GetAssetUrlRank(Url As String, China As Boolean, Preferred As String) As Integer
         Dim IsGitHub = Url IsNot Nothing AndAlso Url.IndexOf("github.com", StringComparison.OrdinalIgnoreCase) >= 0
         Dim IsGitCode = Url IsNot Nothing AndAlso Url.IndexOf("gitcode.com", StringComparison.OrdinalIgnoreCase) >= 0
+        Dim IsEventuath = Url IsNot Nothing AndAlso Url.IndexOf("eventuath.com", StringComparison.OrdinalIgnoreCase) >= 0
+        Dim IsCloudflare = Not IsGitHub AndAlso Not IsGitCode AndAlso Not IsEventuath
         If Preferred = "gitcode" AndAlso IsGitCode Then Return 0
+        If Preferred = "cloudflare" AndAlso IsCloudflare Then Return 0
         If Preferred = "github" AndAlso IsGitHub Then Return 0
-        If Preferred = "cloudflare" AndAlso Not IsGitHub AndAlso Not IsGitCode Then Return 0
+        If Preferred = "eventuath" AndAlso IsEventuath Then Return 0
         If China Then
             If IsGitCode Then Return 1
-            If IsGitHub Then Return 2
-            Return 3
+            If IsCloudflare Then Return 2
+            If IsGitHub Then Return 3
+            If IsEventuath Then Return 4
         Else
-            If IsGitHub Then Return 1
-            If IsGitCode Then Return 2
-            Return 3
+            If IsCloudflare Then Return 1
+            If IsGitHub Then Return 2
+            If IsEventuath Then Return 3
+            If IsGitCode Then Return 4
         End If
+        Return 5
     End Function
 
     Private Function FormatSize(Bytes As Long) As String

@@ -137,6 +137,8 @@ $updateR2Latest = Resolve-ConfigValue -Key 'FXL_UPDATE_R2_LATEST'
 $updateGitHubLatest = Resolve-ConfigValue -Key 'FXL_UPDATE_GITHUB_LATEST'
 $updateGitCodeLatest = Resolve-ConfigValue -Key 'FXL_UPDATE_GITCODE_LATEST'
 $updateGitCodeApiLatest = Resolve-ConfigValue -Key 'FXL_UPDATE_GITCODE_API_LATEST'
+$updateEventuathLatest = Resolve-ConfigValue -Key 'FXL_UPDATE_EVENTUATH_LATEST'
+$updateEventuathApiLatest = Resolve-ConfigValue -Key 'FXL_UPDATE_EVENTUATH_API_LATEST'
 $updateNoticesUrl = Resolve-ConfigValue -Key 'FXL_UPDATE_NOTICES_URL'
 $updateNoticesGitCodeUrl = Resolve-ConfigValue -Key 'FXL_UPDATE_NOTICES_GITCODE_URL'
 $updateNoticesFallbacks = Resolve-ConfigValue -Key 'FXL_UPDATE_NOTICES_FALLBACK_URLS'
@@ -195,6 +197,10 @@ Friend Module ModBuildSecrets
     Public Const UpdateGitCodeLatest As String = $(ConvertTo-VbStringLiteral $updateGitCodeLatest)
     ' FXL_UPDATE_GITCODE_API_LATEST: GitCode release API URL; resolves the latest.json asset dynamically
     Public Const UpdateGitCodeApiLatest As String = $(ConvertTo-VbStringLiteral $updateGitCodeApiLatest)
+    ' FXL_UPDATE_EVENTUATH_LATEST: Eventuath Hub latest.json URL
+    Public Const UpdateEventuathLatest As String = $(ConvertTo-VbStringLiteral $updateEventuathLatest)
+    ' FXL_UPDATE_EVENTUATH_API_LATEST: Eventuath Hub release API URL; resolves the latest.json asset dynamically
+    Public Const UpdateEventuathApiLatest As String = $(ConvertTo-VbStringLiteral $updateEventuathApiLatest)
     ' FXL_UPDATE_NOTICES_URL: signed notices JSON URL (GitHub)
     Public Const UpdateNoticesUrl As String = $(ConvertTo-VbStringLiteral $updateNoticesUrl)
     ' FXL_UPDATE_NOTICES_GITCODE_URL: signed notices JSON URL (GitCode)
